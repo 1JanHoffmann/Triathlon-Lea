@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>TriPlan — Olympische Distanz</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TriPlan">
+<meta name="theme-color" content="#0e0f13">
+<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22TriPlan%22%2C%22short_name%22%3A%22TriPlan%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230e0f13%22%2C%22theme_color%22%3A%22%230e0f13%22%7D">
+<style>
+:root {
+  --bg:#0e0f13; --surface:#16181f; --surface2:#1e2029;
+  --border:#2a2d3a; --swim:#00c8f0; --bike:#39e07a;
+  --run:#ff7a2f; --strength:#b97aff; --rest:#4a4f66;
+  --text:#eef0f8; --muted:#7a7f9a; --accent:#ff7a2f;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:15px;overscroll-behavior:none;}
+
+/* HEADER */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 20px;position:sticky;top:0;z-index:100;}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.logo{font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);}
+.race-badge{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);padding:3px 10px;border-radius:20px;}
+.progress-label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px;}
+.progress-bar-outer{height:5px;background:var(--border);border-radius:3px;overflow:hidden;}
+.progress-bar-inner{height:100%;background:linear-gradient(90deg,var(--swim),var(--run));border-radius:3px;transition:width .6s ease;}
+
+/* WEEK TABS */
+.week-tabs{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;}
+.week-tabs::-webkit-scrollbar{display:none;}
+.week-tab{flex-shrink:0;padding:10px 14px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;}
+.week-tab.active{color:var(--text);border-bottom-color:var(--accent);}
+.week-tab .phase-tag{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;display:block;margin-top:1px;}
+
+/* WEEK STATS */
+.week-stats{display:flex;background:var(--surface2);margin:14px 20px 0;border-radius:14px;overflow:hidden;border:1px solid var(--border);}
+.stat-item{flex:1;padding:12px 8px;text-align:center;border-right:1px solid var(--border);}
+.stat-item:last-child{border-right:none;}
+.stat-icon{font-size:16px;margin-bottom:3px;}
+.stat-val{font-size:13px;font-weight:700;line-height:1;margin-bottom:2px;}
+.stat-item.swim .stat-val{color:var(--swim);}
+.stat-item.bike .stat-val{color:var(--bike);}
+.stat-item.run .stat-val{color:var(--run);}
+.stat-label{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);}
+
+/* DRAG HINT */
+.drag-hint{text-align:center;font-size:11px;color:var(--muted);padding:10px 0 4px;opacity:.7;}
+
+/* DAYS */
+.days-container{padding:0 20px 120px;}
+.day-group{margin-bottom:4px;}
+.day-header{display:flex;align-items:center;gap:12px;padding:14px 0 8px;}
+.day-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);min-width:28px;}
+.day-date{font-size:11px;color:var(--muted);flex:1;}
+.day-rest-label{font-size:11px;color:var(--rest);font-style:italic;}
+.day-drop-zone{min-height:44px;border:1px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--border);margin-bottom:8px;transition:all .2s;}
+.day-drop-zone.drag-over{border-color:var(--accent);color:var(--accent);background:rgba(255,122,47,.05);}
+
+/* WORKOUT CARD */
+.workout-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:8px;overflow:hidden;transition:border-color .2s,opacity .2s,transform .2s;cursor:pointer;user-select:none;touch-action:none;}
+.workout-card:hover{border-color:#3a3f55;}
+.workout-card.completed{opacity:.55;border-color:transparent;background:var(--surface2);}
+.workout-card.dragging{opacity:.4;transform:scale(.97);}
+.workout-card.drag-placeholder{border:2px dashed var(--accent);background:rgba(255,122,47,.04);min-height:60px;}
+.card-inner{display:flex;align-items:center;gap:12px;padding:12px 14px;}
+.drag-handle{font-size:16px;color:var(--border);cursor:grab;flex-shrink:0;padding:4px 2px;touch-action:none;}
+.drag-handle:active{cursor:grabbing;color:var(--muted);}
+.type-bar{width:4px;height:40px;border-radius:2px;flex-shrink:0;}
+.type-bar.swim{background:var(--swim);} .type-bar.bike{background:var(--bike);}
+.type-bar.run{background:var(--run);} .type-bar.strength{background:var(--strength);}
+.type-bar.rest{background:var(--rest);}
+.card-icon{font-size:20px;flex-shrink:0;width:28px;text-align:center;}
+.card-main{flex:1;min-width:0;}
+.card-title{font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;}
+.card-meta{display:flex;gap:8px;font-size:11px;color:var(--muted);flex-wrap:wrap;align-items:center;}
+.card-tag{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:4px;}
+.card-tag.easy{background:rgba(57,224,122,.1);color:var(--bike);}
+.card-tag.tempo{background:rgba(255,122,47,.1);color:var(--run);}
+.card-tag.endurance{background:rgba(0,200,240,.1);color:var(--swim);}
+.card-tag.strength{background:rgba(185,122,255,.1);color:var(--strength);}
+.card-tag.interval{background:rgba(255,200,0,.1);color:#ffc800;}
+.app-link-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em;}
+.runna-badge{background:rgba(255,122,47,.15);color:#ff9a60;}
+.rouvy-badge{background:rgba(57,224,122,.15);color:#60e0a0;}
+.card-actions{display:flex;align-items:center;gap:6px;}
+.btn-check{width:30px;height:30px;border-radius:50%;border:2px solid var(--border);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;font-size:13px;color:transparent;flex-shrink:0;}
+.btn-check:hover{border-color:var(--bike);}
+.workout-card.completed .btn-check{background:var(--bike);border-color:var(--bike);color:#0e0f13;}
+.btn-info{width:26px;height:26px;border-radius:50%;border:none;background:var(--surface2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);transition:all .2s;flex-shrink:0;}
+.btn-info:hover{background:var(--border);color:var(--text);}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;align-items:flex-end;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border-radius:20px 20px 0 0;padding:20px 22px 40px;width:100%;max-width:540px;max-height:88vh;overflow-y:auto;animation:slideUp .3s ease;}
+@keyframes slideUp{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 18px;}
+.modal-type-bar{height:3px;border-radius:2px;width:60px;margin-bottom:14px;}
+.modal-title{font-size:20px;font-weight:800;margin-bottom:6px;}
+.modal-tags{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+.modal-tag{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;background:var(--surface2);color:var(--muted);}
+.modal-section{margin-bottom:16px;}
+.modal-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px;}
+.modal-desc{font-size:13px;line-height:1.65;color:#c4c9e0;}
+.tip-box{background:rgba(0,200,240,.07);border:1px solid rgba(0,200,240,.2);border-radius:10px;padding:11px 13px;font-size:13px;color:#a0e8f0;line-height:1.55;margin-top:10px;}
+.tip-box.run{background:rgba(255,122,47,.07);border-color:rgba(255,122,47,.2);color:#f0c0a0;}
+.tip-box.bike{background:rgba(57,224,122,.07);border-color:rgba(57,224,122,.2);color:#a0e0b8;}
+.tip-box.strength{background:rgba(185,122,255,.07);border-color:rgba(185,122,255,.2);color:#d0b0f8;}
+
+/* APP LINK BOXES */
+.app-link-box{display:flex;align-items:center;gap:12px;border-radius:12px;padding:13px 15px;margin-bottom:8px;text-decoration:none;cursor:pointer;border:1px solid;}
+.app-link-box.runna{background:rgba(255,122,47,.07);border-color:rgba(255,122,47,.25);}
+.app-link-box.rouvy{background:rgba(57,224,122,.07);border-color:rgba(57,224,122,.25);}
+.app-link-icon{font-size:24px;flex-shrink:0;}
+.app-link-text .title{font-size:13px;font-weight:700;margin-bottom:2px;}
+.app-link-text .sub{font-size:11px;color:var(--muted);line-height:1.4;}
+.app-link-box.runna .title{color:#ff9a60;}
+.app-link-box.rouvy .title{color:#60e0a0;}
+.app-link-arrow{margin-left:auto;font-size:16px;color:var(--muted);}
+
+/* FEEDBACK */
+.feedback-section{margin-top:4px;}
+.feedback-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px;}
+.feeling-btns{display:flex;gap:8px;margin-bottom:12px;}
+.feeling-btn{flex:1;padding:10px 4px;border-radius:10px;border:1px solid var(--border);background:none;cursor:pointer;font-size:20px;text-align:center;transition:all .2s;}
+.feeling-btn.selected{border-color:var(--accent);background:rgba(255,122,47,.1);}
+.feeling-btn .feel-label{font-size:9px;display:block;color:var(--muted);margin-top:3px;font-weight:600;text-transform:uppercase;}
+.feedback-note{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font-size:13px;resize:none;font-family:inherit;outline:none;min-height:64px;}
+.feedback-note:focus{border-color:var(--accent);}
+.saved-feedback{font-size:11px;color:var(--bike);margin-top:6px;display:none;}
+
+.modal-actions{display:flex;gap:10px;margin-top:18px;}
+.btn-primary{flex:1;padding:14px;border-radius:12px;border:none;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-done{background:var(--bike);color:#0e0f13;}
+.btn-done:hover{filter:brightness(1.1);}
+.btn-done.undo-btn{background:var(--surface2);color:var(--muted);border:1px solid var(--border);}
+.btn-close-modal{padding:14px 18px;border-radius:12px;border:1px solid var(--border);background:none;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;}
+
+/* RACE BANNER */
+.race-banner{margin:14px 20px 0;background:linear-gradient(135deg,rgba(255,122,47,.1) 0%,rgba(0,200,240,.07) 100%);border:1px solid rgba(255,122,47,.22);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:14px;}
+.race-countdown{text-align:center;flex-shrink:0;}
+.race-days{font-size:28px;font-weight:900;color:var(--accent);line-height:1;}
+.race-days-label{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);}
+.race-divider{width:1px;height:40px;background:var(--border);flex-shrink:0;}
+.race-name{font-size:13px;font-weight:700;margin-bottom:3px;}
+.race-dist{font-size:11px;color:var(--muted);}
+.race-dist span{font-weight:600;margin-right:5px;}
+.race-dist span.s{color:var(--swim);}
+.race-dist span.b{color:var(--bike);}
+.race-dist span.r{color:var(--run);}
+
+/* INSTALL BANNER */
+.install-banner{margin:12px 20px 0;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:10px;}
+.install-banner-text{flex:1;font-size:12px;color:var(--muted);line-height:1.4;}
+.install-banner-text strong{color:var(--text);display:block;margin-bottom:2px;}
+.btn-install{padding:8px 14px;border-radius:8px;border:none;background:var(--accent);color:#0e0f13;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.btn-dismiss-install{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:0 2px;}
+
+/* PAGES */
+.page{padding:16px 20px 120px;}
+.page-title{font-size:20px;font-weight:800;margin-bottom:4px;}
+.page-sub{font-size:13px;color:var(--muted);margin-bottom:18px;}
+
+/* HOME PAGE */
+.home-greeting{padding:20px 20px 0;}
+.home-greeting-sub{font-size:13px;color:var(--muted);margin-top:2px;}
+.home-greeting-title{font-size:22px;font-weight:900;margin-top:4px;}
+.home-countdown-card{margin:14px 20px 0;background:linear-gradient(135deg,rgba(255,122,47,.15),rgba(0,200,240,.08));border:1px solid rgba(255,122,47,.25);border-radius:16px;padding:16px 18px;display:flex;align-items:center;gap:16px;}
+.hcc-days{font-size:44px;font-weight:900;color:var(--accent);line-height:1;}
+.hcc-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+.hcc-race{font-size:14px;font-weight:700;margin-bottom:4px;}
+.hcc-dist{display:flex;gap:6px;flex-wrap:wrap;}
+.hcc-dist span{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;}
+.hcc-dist .s{background:rgba(0,200,240,.12);color:var(--swim);}
+.hcc-dist .b{background:rgba(57,224,122,.12);color:var(--bike);}
+.hcc-dist .r{background:rgba(255,122,47,.12);color:var(--run);}
+.home-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding:0 20px;margin-top:18px;margin-bottom:10px;}
+.home-disc-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 20px;}
+.home-disc-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 14px;}
+.hdc-icon{font-size:20px;margin-bottom:6px;}
+.hdc-done{font-size:18px;font-weight:900;}
+.hdc-plan{font-size:10px;color:var(--muted);margin-top:1px;}
+.hdc-label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:4px;}
+.hdc-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:8px;}
+.hdc-bar-fill{height:100%;border-radius:2px;}
+.home-today{padding:0 20px;margin-top:4px;}
+.today-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px;cursor:pointer;}
+.today-card:hover{border-color:#3a3f55;}
+.today-type-bar{width:4px;height:38px;border-radius:2px;flex-shrink:0;}
+.today-icon{font-size:18px;flex-shrink:0;}
+.today-main{flex:1;min-width:0;}
+.today-name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.today-meta{font-size:11px;color:var(--muted);margin-top:2px;}
+.btn-start{padding:8px 14px;border-radius:10px;border:none;background:var(--accent);color:#0e0f13;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;}
+.btn-start.done{background:var(--bike);}
+.home-week-mini{padding:0 20px;}
+.week-mini-row{display:flex;gap:5px;}
+.wm-day{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 3px;text-align:center;cursor:pointer;transition:border-color .2s;}
+.wm-day.today{border-color:var(--accent);}
+.wm-day-name{font-size:9px;font-weight:700;text-transform:uppercase;color:var(--muted);}
+.wm-day-date{font-size:13px;font-weight:800;margin:2px 0;}
+.wm-dots{display:flex;justify-content:center;gap:2px;flex-wrap:wrap;min-height:8px;}
+.wm-dot{width:5px;height:5px;border-radius:50%;}
+.wm-day.today .wm-day-name,.wm-day.today .wm-day-date{color:var(--accent);}
+
+/* BOTTOM NAV */
+.bottom-bar{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);padding:8px 10px 20px;display:flex;justify-content:space-around;z-index:100;}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;transition:color .2s;padding:6px 16px;border-radius:10px;}
+.nav-item.active{color:var(--accent);}
+.nav-icon{font-size:19px;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div class="logo">🏊‍♂️ TriPlan</div>
+    <div class="race-badge">Olympische Distanz</div>
+  </div>
+  <div class="progress-label">
+    <span id="progressLabel">Woche 1 von 9</span>
+    <span id="progressPct">0%</span>
+  </div>
+  <div class="progress-bar-outer">
+    <div class="progress-bar-inner" id="progressBar" style="width:0%"></div>
+  </div>
+</div>
+
+<!-- HOME PAGE -->
+<div id="pageHome">
+  <div class="home-greeting">
+    <div class="home-greeting-sub" id="homeGreetingSub"></div>
+    <div class="home-greeting-title" id="homeGreetingTitle"></div>
+  </div>
+  <div class="home-countdown-card">
+    <div>
+      <div class="hcc-days" id="homeDaysLeft">—</div>
+      <div class="hcc-label">Tage bis zum Rennen</div>
+    </div>
+    <div style="width:1px;height:50px;background:var(--border);flex-shrink:0"></div>
+    <div>
+      <div class="hcc-race">🏁 Erster Triathlon</div>
+      <div class="hcc-dist">
+        <span class="s">1,5km</span><span class="b">40km</span><span class="r">10km</span>
+      </div>
+    </div>
+  </div>
+  <div class="home-section-title">Diese Woche · <span id="homeWeekLabel"></span></div>
+  <div class="home-week-mini"><div class="week-mini-row" id="homeMiniWeek"></div></div>
+  <div class="home-section-title" id="homeTodayTitle">Heute</div>
+  <div class="home-today" id="homeTodayWorkouts"></div>
+  <div class="home-section-title">Gesamtfortschritt</div>
+  <div class="home-disc-row" id="homeDiscRow"></div>
+  <div style="height:100px"></div>
+</div>
+
+<div class="week-tabs" id="weekTabs" style="display:none"></div>
+
+<!-- PLAN PAGE -->
+<div id="mainContent" style="display:none">
+  <div id="installBanner" class="install-banner" style="display:none">
+    <div style="font-size:22px">📱</div>
+    <div class="install-banner-text">
+      <strong>App auf Handy installieren</strong>
+      Tippe auf "Teilen" → "Zum Home-Bildschirm" (Safari) oder Menü → "App installieren" (Chrome)
+    </div>
+    <button class="btn-dismiss-install" onclick="dismissInstall()">✕</button>
+  </div>
+  <div class="race-banner">
+    <div class="race-countdown">
+      <div class="race-days" id="daysLeft">—</div>
+      <div class="race-days-label">Tage</div>
+    </div>
+    <div class="race-divider"></div>
+    <div>
+      <div class="race-name">🏁 Dein erster Triathlon</div>
+      <div class="race-dist">
+        <span class="s">1,5km Swim</span><span class="b">40km Bike</span><span class="r">10km Run</span>
+      </div>
+    </div>
+  </div>
+  <div class="week-stats" id="weekStats"></div>
+  <div class="drag-hint">≡ Halte und ziehe, um Trainings zu verschieben</div>
+  <div class="days-container" id="daysContainer"></div>
+</div>
+
+<!-- PROGRESS PAGE -->
+<div id="pageProgress" class="page" style="display:none">
+  <div class="page-title">Dein Fortschritt</div>
+  <div class="page-sub">Gesamtüberblick · 9 Wochen</div>
+  <div id="progressPageContent"></div>
+</div>
+
+<!-- TIPPS PAGE -->
+<div id="pageTipps" class="page" style="display:none">
+  <div class="page-title">Triathlon Tipps</div>
+  <div class="page-sub">Wissen für deinen ersten Start</div>
+  <div id="tippsContent"></div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" id="modalContent">
+    <div class="modal-handle"></div>
+    <div class="modal-type-bar" id="modalTypeBar"></div>
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-tags" id="modalTags"></div>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button class="btn-primary btn-done" id="modalDoneBtn" onclick="toggleFromModal()"></button>
+      <button class="btn-close-modal" onclick="closeModal()">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="nav-item active" id="nav-home" onclick="switchPage('home')"><span class="nav-icon">🏠</span>Home</div>
+  <div class="nav-item" id="nav-plan" onclick="switchPage('plan')"><span class="nav-icon">📋</span>Woche</div>
+  <div class="nav-item" id="nav-progress" onclick="switchPage('progress')"><span class="nav-icon">📊</span>Fortschritt</div>
+  <div class="nav-item" id="nav-tipps" onclick="switchPage('tipps')"><span class="nav-icon">📖</span>Tipps</div>
+</div>
+
+<script>
+// ========== WORKOUT INFO ==========
+const WI = {
+  swim_endurance:{icon:'🏊‍♂️',type:'swim',tag:'Ausdauer',
+    desc:'Schwimme in einem gleichmäßigen, komfortablen Tempo — du solltest dich unterhalten können. Fokus auf Atemrhythmus und saubere Technik, nicht Geschwindigkeit.',
+    tip:'💡 Kraul-Atmen: alle 3 Züge zur Seite (wechselseitig). Zähle Bahnen mit einer Schwimmuhr oder einfach mit Strichen auf einem Klebeband auf der Brille.',
+    tipClass:'',zones:['Zone 1–2','Puls: ~60–70% Hfmax'],
+    steps:['Aufwärmen: 100–200m locker','Hauptteil: ruhig durchschwimmen','Abwärmen: 50–100m Rücken oder Brust'],
+    gadgets:[
+      {name:'🟠 Pull Buoy',use:'Zwischen die Oberschenkel klemmen — Beine schwimmen oben, 100% Fokus auf den Armzug. Ideal für diese Ausdauereinheit!'},
+      {name:'🖐️ Paddles',use:'Größere Fläche = mehr Widerstand = stärkere Schultern. Nur max. 30% der Strecke verwenden, Schultern müssen schmerzfrei sein!'},
+      {name:'🥽 Schwimmbrille',use:'Pflicht. Im Freiwasser: getönte Brille bei Sonne. Im Becken reicht eine normale Brille.'},
+      {name:'⌚ Schwimmuhr',use:'Garmin/Polar/Apple Watch im Schwimmmodus zählt Bahnen automatisch — sehr praktisch.'}
+    ]},
+  swim_technique:{icon:'🏊‍♂️',type:'swim',tag:'Technik',
+    desc:'Wiederholende Kurzintervalle (z.B. 10×50m) mit Pause. Jedes Intervall volle Konzentration auf Technik: Tauchzug, Körperlage, Arm-Eintauchen.',
+    tip:'💡 Lass dich gelegentlich filmen — eine gute Körperlage spart enorm Energie im Rennen!',
+    tipClass:'',zones:['Zone 1–2','Pause: 15–20 Sek. zwischen Bahnen'],
+    steps:['Aufwärmen: 200m locker','10 × 50m mit 15 Sek. Pause','Abwärmen: 100m'],
+    gadgets:[
+      {name:'🦈 Flossen (kurz)',use:'Kurze Trainingsflossen — verbessern den Beinschlag-Rhythmus und heben die Körperlage. Nicht die langen Taucher-Flossen!'},
+      {name:'🟠 Pull Buoy',use:'Für reine Arm-Technik ohne Ablenkung durch Beinschlagen. Abwechselnd mit und ohne Flossen einsetzen.'},
+      {name:'🖐️ Paddles (klein)',use:'Kleiner als Standard = besseres Feedback für den Catch (Tauchzug). Für Technikübungen perfekt.'},
+      {name:'🤿 Frontschnorchel',use:'Ermöglicht Technik-Fokus ohne Atemstress — Gold für Einsteiger! Im Rennen nicht erlaubt, aber im Training top.'}
+    ]},
+  swim_intervals:{icon:'🏊‍♂️',type:'swim',tag:'Intervall',
+    desc:'Intensivere Intervalle mit kürzerer Pause. Ziel: Tempogefühl entwickeln und Laktatschwelle verbessern.',
+    tip:'💡 Das Rennen beginnt mit dem Schwimmen — bleib im Freiwasser locker, atme tief durch, starte nicht zu schnell!',
+    tipClass:'',zones:['Zone 3–4','Zügig aber kontrolliert'],
+    steps:['Aufwärmen: 300m','6 × 100m mit 20 Sek. Pause','Abwärmen: 200m'],
+    gadgets:[
+      {name:'⌚ Schwimmuhr',use:'Unverzichtbar: Miss Splitzeiten pro 100m. Ziel: konstantes Tempo über alle Intervalle.'},
+      {name:'🖐️ Paddles',use:'Optional für Aufwärmen — steigert Intensität. Für die Intervalle selbst ohne trainieren (rennennahes Gefühl).'},
+      {name:'🏊 Neoprenanzug',use:'Falls du einen hast: gelegentlich im Freibad tragen und gewöhnen. Bei Freiwasser unter 22°C erlaubt.'},
+      {name:'🔔 Tempo Trainer (FINIS)',use:'Kleines Gerät unter die Badekappe — gibt per Piepton den Schlagrhythmus vor. Hilft für gleichmäßigen Armzug.'}
+    ]},
+  bike_easy:{icon:'🚴‍♂️',type:'bike',tag:'Easy',
+    desc:'Lockeres Radfahren in Zone 1–2. Aktive Erholung und Grundlagenausdauer. Kadenz ~85–95 rpm.',
+    tip:'💡 Triathlon-Tipp: Übe schon jetzt, auf dem Rad Wasser und Gel zu trinken — das ist im Rennen wichtig!',
+    tipClass:'bike',zones:['Zone 1–2','Sehr leichter Widerstand'],
+    steps:['Warm-Up: 10 Min. locker','Hauptteil: gleichmäßig und ruhig','Cool-Down: 5 Min.'],
+    rouvy:{search:'easy endurance ride'}},
+  bike_endurance:{icon:'🚴‍♂️',type:'bike',tag:'Ausdauer',
+    desc:'Längere Radeinheit im aeroben Grundlagenbereich. Dein Körper lernt, Fett als Energie zu nutzen — entscheidend für Triathlon.',
+    tip:'💡 Ab 60+ Min.: 30–60g KH/Stunde (Gel, Banane) und 500ml Wasser/Stunde.',
+    tipClass:'bike',zones:['Zone 2','Puls: 65–75% Hfmax, Kadenz: 85–95 rpm'],
+    steps:['Warm-Up: 15 Min.','Hauptteil: konstantes Tempo','Cool-Down: 10 Min.'],
+    rouvy:{search:'aerobic endurance ride'}},
+  bike_tempo:{icon:'🚴‍♂️',type:'bike',tag:'Tempo',
+    desc:'Tempoeinheit in Zone 3: etwas intensiver als Rennen-Tempo. Anstrengend aber kontrolliert.',
+    tip:'💡 Aerodynamische Position auf dem Rad: Hände auf Unterlenker, Ellenbogen gebeugt. Spart Energie!',
+    tipClass:'bike',zones:['Zone 3','Puls: 75–85%'],
+    steps:['Warm-Up: 15 Min.','Tempo-Blöcke','Cool-Down: 10 Min.'],
+    rouvy:{search:'tempo ride triathlon'}},
+  bike_brick:{icon:'🚴‍♂️',type:'bike',tag:'Brick',
+    desc:'Brick-Training: direkt nach dem Rad läufst du! Das Wichtigste im Triathlon-Training. Beine fühlen sich "wie Steine" an — genau das trainierst du hier weg.',
+    tip:'💡 Übe den Wechsel: Rad abstellen, Helm ab, Laufschuhe an — alles in unter 60 Sek.!',
+    tipClass:'bike',zones:['Rad: Zone 2–3','Lauf danach: Zone 2, locker anlaufen'],
+    steps:['Radfahren: geplante Zeit','Sofort Laufschuhe anziehen','10–20 Min. locker laufen'],
+    rouvy:{search:'brick training triathlon'}},
+  run_easy:{icon:'🏃‍♂️',type:'run',tag:'Easy',
+    desc:'Lockerer Lauf im Grundlagenbereich — "Talking Pace". Nicht für Geschwindigkeit, baut aerobe Basis.',
+    tip:'💡 Laufe langsamer als du denkst! Die meisten Einsteiger laufen Easy-Läufe viel zu schnell.',
+    tipClass:'run',zones:['Zone 1–2','Puls: ~60–70% Hfmax'],
+    steps:['Direkt locker einlaufen — kein Warm-Up nötig','5 Min. Gehen + Dehnen am Ende'],
+    runna:true},
+  run_endurance:{icon:'🏃‍♂️',type:'run',tag:'Ausdauer',
+    desc:'Längerer Ausdauerlauf in ruhigem Tempo. Entscheidend für die Grundlagenausdauer für den 10km-Lauf.',
+    tip:'💡 Trinken: alle 20–30 Min. Nach 60+ Min. hilft ein Gel oder eine Banane.',
+    tipClass:'run',zones:['Zone 2','Gleichmäßig, nicht zu schnell anfangen'],
+    steps:['Locker einlaufen','Gleichmäßiges Tempo halten','Cool-Down: 5 Min. gehen + Dehnen'],
+    runna:true},
+  run_tempo:{icon:'🏃‍♂️',type:'run',tag:'Tempo',
+    desc:'Tempodauerläufe: etwas schneller als gemütliches Pace. "Komfortabel unangenehm" — kurze Sätze möglich.',
+    tip:'💡 Tempo-Läufe verbessern die Laktatschwelle — du kannst im Rennen schneller laufen, bevor du "die Wand triffst".',
+    tipClass:'run',zones:['Zone 3','Puls: ~75–85% Hfmax'],
+    steps:['Warm-Up: 10 Min. locker','Tempo-Hauptteil','Cool-Down: 10 Min. locker'],
+    runna:true},
+  run_intervals:{icon:'🏃‍♂️',type:'run',tag:'Intervall',
+    desc:'Kurze intensive Laufintervalle mit Pausen. Verbessern VO2max und machen insgesamt schneller.',
+    tip:'💡 Intensität: ~85–90% Hfmax. Nicht zu früh im Plan zu intensiv angehen.',
+    tipClass:'run',zones:['Zone 4','400–800m Intervalle mit 2 Min. Trabpause'],
+    steps:['Warm-Up: 15 Min.','5–8 × 400m schnell','Trabpause je 2 Min.','Cool-Down: 10 Min.'],
+    runna:true},
+  strength:{icon:'💪',type:'strength',tag:'Kraft',
+    desc:'Krafttraining für Triathleten — Fokus auf Rumpfstabilität, Hüfte, Schultern. Kein Bodybuilding, Ziel: Verletzungen vorbeugen.',
+    tip:'💡 Plank, Kniebeuge, Ausfallschritt, Rudern (Band), Schulterrotation. Je 3 × 12–15 Wdh.',
+    tipClass:'strength',zones:['Kraft & Mobilität','Technik geht vor Gewicht!'],
+    steps:['Mobility Warm-Up: 10 Min.','Rumpf: Plank, Seitstütz','Beine: Kniebeugen, Ausfallschritte','Schultern: Rudern, Rotation','Cool-Down: Dehnen']},
+  rest:{icon:'😴',type:'rest',tag:'Erholung',
+    desc:'Aktiver Ruhetag. Dein Körper baut sich in der Ruhe auf! Spaziergang, Yoga oder Foam Rolling OK.',
+    tip:'💡 Schlaf ist das wichtigste Erholungsmittel. Ziel: 7–9 Stunden.',
+    tipClass:'',zones:['Ruhe & Erholung'],steps:['Spaziergang, Yoga oder Foam Rolling','Keine intensiven Einheiten!']}
+};
+
+// ========== PLAN ==========
+const PLAN_TEMPLATE = [
+  {label:'Woche 1',phase:'BASIS',days:[
+    [{key:'run_endurance',name:'1h Ausdauerlauf',duration:'60 min',dist:'~8km'}],
+    [{key:'bike_easy',name:'50 min Easy Ride',duration:'50 min'}],
+    [{key:'strength',name:'45 min Kraft',duration:'45 min'}],
+    [{key:'swim_technique',name:'1,2km Technik-Schwimmen',duration:'45 min',dist:'1,2km'},{key:'run_tempo',name:'24 min Tempo Run',duration:'24 min'}],
+    [{key:'swim_endurance',name:'0,8km Easy Swim',duration:'30 min',dist:'800m'}],
+    [{key:'run_easy',name:'20 min Easy Run',duration:'20 min'}],
+    []
+  ]},
+  {label:'Woche 2',phase:'BASIS',days:[
+    [{key:'run_endurance',name:'1h Ausdauerlauf',duration:'60 min',dist:'~9km'}],
+    [{key:'bike_easy',name:'60 min Easy Ride',duration:'60 min'}],
+    [{key:'strength',name:'45 min Kraft',duration:'45 min'},{key:'bike_tempo',name:'45 min Tempo Ride',duration:'45 min'}],
+    [{key:'swim_endurance',name:'1km Ausdauer-Schwimmen',duration:'40 min',dist:'1km'},{key:'run_tempo',name:'30 min Tempo Run',duration:'30 min'}],
+    [{key:'swim_technique',name:'1km Technik-Schwimmen',duration:'40 min',dist:'1km'}],
+    [{key:'run_easy',name:'30 min Easy Run',duration:'30 min'}],
+    []
+  ]},
+  {label:'Woche 3',phase:'AUFBAU',days:[
+    [{key:'run_endurance',name:'70 min Ausdauerlauf',duration:'70 min',dist:'~10km'}],
+    [{key:'bike_endurance',name:'75 min Ausdauer-Ride',duration:'75 min'}],
+    [{key:'strength',name:'45 min Kraft',duration:'45 min'}],
+    [{key:'swim_intervals',name:'1,5km Intervall-Schwimmen',duration:'50 min',dist:'1,5km'},{key:'run_intervals',name:'35 min Intervall Run',duration:'35 min'}],
+    [{key:'swim_endurance',name:'1,2km Easy Swim',duration:'45 min',dist:'1,2km'}],
+    [{key:'bike_brick',name:'60 min Brick (Rad + 15 min Lauf)',duration:'75 min'}],
+    []
+  ]},
+  {label:'Woche 4',phase:'ERHOLUNG',days:[
+    [{key:'run_easy',name:'40 min Easy Run',duration:'40 min'}],
+    [{key:'bike_easy',name:'45 min Easy Ride',duration:'45 min'}],
+    [{key:'strength',name:'30 min Kraft',duration:'30 min'}],
+    [{key:'swim_technique',name:'1km Technik-Schwimmen',duration:'35 min',dist:'1km'}],
+    [],
+    [{key:'run_easy',name:'30 min Easy Run',duration:'30 min'}],
+    []
+  ]},
+  {label:'Woche 5',phase:'AUFBAU',days:[
+    [{key:'run_endurance',name:'75 min Ausdauerlauf',duration:'75 min',dist:'~11km'}],
+    [{key:'bike_endurance',name:'90 min Ausdauer-Ride',duration:'90 min'}],
+    [{key:'strength',name:'45 min Kraft',duration:'45 min'},{key:'swim_technique',name:'1km Technik-Schwimmen',duration:'35 min',dist:'1km'}],
+    [{key:'swim_intervals',name:'1,5km Intervall-Schwimmen',duration:'55 min',dist:'1,5km'},{key:'run_tempo',name:'35 min Tempo Run',duration:'35 min'}],
+    [{key:'run_easy',name:'30 min Easy Run',duration:'30 min'}],
+    [{key:'bike_brick',name:'90 min Brick (Rad + 20 min Lauf)',duration:'110 min'}],
+    []
+  ]},
+  {label:'Woche 6',phase:'PEAK',days:[
+    [{key:'run_endurance',name:'80 min Langer Lauf',duration:'80 min',dist:'~12km'}],
+    [{key:'bike_endurance',name:'2h Langer Ride',duration:'120 min'}],
+    [{key:'strength',name:'45 min Kraft',duration:'45 min'}],
+    [{key:'swim_endurance',name:'2km Ausdauer-Schwimmen',duration:'60 min',dist:'2km'},{key:'run_tempo',name:'40 min Tempo Run',duration:'40 min'}],
+    [{key:'swim_technique',name:'1,2km Technik-Schwimmen',duration:'40 min',dist:'1,2km'}],
+    [{key:'bike_brick',name:'2h Brick (Rad + 25 min Lauf)',duration:'145 min'}],
+    []
+  ]},
+  {label:'Woche 7',phase:'PEAK',days:[
+    [{key:'run_endurance',name:'85 min Langer Lauf',duration:'85 min',dist:'~13km'}],
+    [{key:'bike_endurance',name:'2h 15min Langer Ride',duration:'135 min'}],
+    [{key:'strength',name:'45 min Kraft',duration:'45 min'},{key:'swim_intervals',name:'1,5km Intervall-Schwimmen',duration:'50 min',dist:'1,5km'}],
+    [{key:'swim_endurance',name:'2km Ausdauer-Schwimmen',duration:'65 min',dist:'2km'},{key:'run_intervals',name:'40 min Intervall Run',duration:'40 min'}],
+    [{key:'run_easy',name:'30 min Easy Run',duration:'30 min'}],
+    [{key:'bike_brick',name:'2h 30min Brick (Rad + 30 min Lauf)',duration:'160 min'}],
+    []
+  ]},
+  {label:'Woche 8',phase:'TAPER',days:[
+    [{key:'run_tempo',name:'50 min Tempo Run',duration:'50 min',dist:'~7km'}],
+    [{key:'bike_endurance',name:'60 min Easy-Tempo Ride',duration:'60 min'}],
+    [{key:'swim_endurance',name:'1,5km Easy Swim',duration:'50 min',dist:'1,5km'}],
+    [{key:'run_easy',name:'30 min Easy Run',duration:'30 min'}],
+    [{key:'swim_technique',name:'800m Technik-Schwimmen',duration:'30 min',dist:'800m'}],
+    [{key:'bike_easy',name:'30 min Lockerer Ride',duration:'30 min'}],
+    []
+  ]},
+  {label:'Woche 9',phase:'RENNEN 🏁',days:[
+    [{key:'run_easy',name:'20 min Easy Run',duration:'20 min'}],
+    [{key:'bike_easy',name:'30 min Lockerer Ride',duration:'30 min'}],
+    [{key:'swim_technique',name:'400m Aktivierung',duration:'20 min',dist:'400m'}],
+    [],
+    [{key:'run_easy',name:'15 min Easy Aktivierung',duration:'15 min'}],
+    [],
+    [{key:'rest',name:'🏁 RENNTAG!',duration:'Dein großer Tag!',special:true}]
+  ]}
+];
+
+const DAY_NAMES = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+
+// ========== STATE ==========
+function loadState() {
+  try {
+    return {
+      completed: JSON.parse(localStorage.getItem('tri_completed') || '{}'),
+      feedback: JSON.parse(localStorage.getItem('tri_feedback') || '{}'),
+      plan: JSON.parse(localStorage.getItem('tri_plan') || 'null'),
+      week: parseInt(localStorage.getItem('tri_week') || '0'),
+      installDismissed: localStorage.getItem('tri_install_dismissed') === '1'
+    };
+  } catch(e) { return {completed:{},feedback:{},plan:null,week:0,installDismissed:false}; }
+}
+let S = loadState();
+let PLAN = S.plan ? S.plan : JSON.parse(JSON.stringify(PLAN_TEMPLATE));
+if (!S.plan) savePlan();
+
+function saveState() {
+  localStorage.setItem('tri_completed', JSON.stringify(S.completed));
+  localStorage.setItem('tri_feedback', JSON.stringify(S.feedback));
+  localStorage.setItem('tri_week', S.week.toString());
+}
+function savePlan() {
+  localStorage.setItem('tri_plan', JSON.stringify(PLAN));
+}
+
+// ========== DRAG & DROP ==========
+let dragState = null; // {week, fromDay, fromIdx, workout}
+
+function startDrag(e, week, fromDay, fromIdx) {
+  e.stopPropagation();
+  dragState = {week, fromDay, fromIdx, workout: PLAN[week].days[fromDay][fromIdx]};
+  setTimeout(() => renderDays(), 10);
+}
+
+function onDragOver(e, toDay) {
+  e.preventDefault();
+  document.querySelectorAll('.day-drop-zone').forEach(z => z.classList.remove('drag-over'));
+  const zone = document.getElementById(`drop-${toDay}`);
+  if (zone) zone.classList.add('drag-over');
+}
+
+function onDrop(e, toDay) {
+  e.preventDefault();
+  document.querySelectorAll('.day-drop-zone').forEach(z => z.classList.remove('drag-over'));
+  if (!dragState) return;
+  const {week, fromDay, fromIdx, workout} = dragState;
+  if (fromDay === toDay) { dragState = null; return; }
+  // Move workout
+  PLAN[week].days[fromDay].splice(fromIdx, 1);
+  PLAN[week].days[toDay].push(workout);
+  // Fix completed keys — rebuild based on new positions
+  // (simpler: just clear completed for that week since indices changed)
+  // Actually remap them
+  savePlan();
+  dragState = null;
+  renderAll();
+}
+
+// Touch drag support
+let touchDragEl = null, touchClone = null;
+
+function onTouchStart(e, week, fromDay, fromIdx) {
+  if (e.touches.length !== 1) return;
+  dragState = {week, fromDay, fromIdx, workout: PLAN[week].days[fromDay][fromIdx]};
+  touchDragEl = e.currentTarget;
+  touchDragEl.classList.add('dragging');
+  // Show drop zones
+  renderDropZones(true);
+}
+
+function onTouchMove(e) {
+  if (!dragState) return;
+  e.preventDefault();
+  const touch = e.touches[0];
+  // Highlight nearest drop zone
+  document.querySelectorAll('.day-drop-zone').forEach(zone => {
+    const rect = zone.getBoundingClientRect();
+    const over = touch.clientX >= rect.left && touch.clientX <= rect.right &&
+                 touch.clientY >= rect.top && touch.clientY <= rect.bottom;
+    zone.classList.toggle('drag-over', over);
+  });
+}
+
+function onTouchEnd(e) {
+  if (!dragState) return;
+  const touch = e.changedTouches[0];
+  let dropped = false;
+  document.querySelectorAll('.day-drop-zone').forEach(zone => {
+    const rect = zone.getBoundingClientRect();
+    if (touch.clientX >= rect.left && touch.clientX <= rect.right &&
+        touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
+      const toDay = parseInt(zone.dataset.day);
+      if (!isNaN(toDay) && toDay !== dragState.fromDay) {
+        PLAN[dragState.week].days[dragState.fromDay].splice(dragState.fromIdx, 1);
+        PLAN[dragState.week].days[toDay].push(dragState.workout);
+        savePlan();
+        dropped = true;
+      }
+    }
+  });
+  if (touchDragEl) touchDragEl.classList.remove('dragging');
+  touchDragEl = null;
+  dragState = null;
+  renderAll();
+}
+
+document.addEventListener('touchmove', onTouchMove, {passive:false});
+document.addEventListener('touchend', onTouchEnd);
+
+function renderDropZones(show) {
+  document.querySelectorAll('.day-drop-zone').forEach(z => {
+    z.style.display = show ? '' : 'none';
+  });
+}
+
+// ========== MODAL STATE ==========
+let modalKey = null, modalWeek = 0, modalDay = 0, modalIdx = 0;
+let selectedFeeling = null;
+
+// ========== RENDER ==========
+function renderAll() {
+  renderTabs();
+  renderStats();
+  renderDays();
+  updateProgress();
+  showInstallBanner();
+}
+
+function updateProgress() {
+  const total = PLAN.reduce((s,w) => s + w.days.reduce((ss,d) => ss + d.length, 0), 0);
+  const done = Object.keys(S.completed).length;
+  const pct = Math.round(done/total*100);
+  document.getElementById('progressBar').style.width = pct+'%';
+  document.getElementById('progressPct').textContent = pct+'%';
+  document.getElementById('progressLabel').textContent = `Woche ${S.week+1} von 9`;
+}
+
+function renderTabs() {
+  const c = document.getElementById('weekTabs');
+  c.innerHTML = '';
+  PLAN.forEach((w,i) => {
+    const t = document.createElement('div');
+    t.className = 'week-tab'+(i===S.week?' active':'');
+    t.innerHTML = `${w.label}<span class="phase-tag">${w.phase}</span>`;
+    t.onclick = ()=>{ S.week=i; saveState(); renderAll(); };
+    c.appendChild(t);
+  });
+  setTimeout(()=>{
+    const a = c.querySelector('.active');
+    if(a) a.scrollIntoView({inline:'center',behavior:'smooth'});
+  },50);
+}
+
+function renderStats() {
+  const week = PLAN[S.week];
+  let swim=0,bike=0,run=0,str=0,sd=0,bd=0,rd=0,std=0;
+  week.days.forEach((day,di)=>{
+    day.forEach((w,wi)=>{
+      const info=WI[w.key]; if(!info) return;
+      const done=!!S.completed[`${S.week}_${di}_${wi}`];
+      const m=parseInt(w.duration)||0;
+      if(info.type==='swim'){swim+=m;if(done)sd+=m;}
+      if(info.type==='bike'){bike+=m;if(done)bd+=m;}
+      if(info.type==='run'){run+=m;if(done)rd+=m;}
+      if(info.type==='strength'){str+=m;if(done)std+=m;}
+    });
+  });
+  const f=m=>m>=60?`${Math.floor(m/60)}h${m%60?m%60+'m':''}`:m+'m';
+  document.getElementById('weekStats').innerHTML = `
+    <div class="stat-item swim"><div class="stat-icon">🏊</div><div class="stat-val">${f(sd)}<small style="font-size:9px;color:var(--muted)">/${f(swim)}</small></div><div class="stat-label">Swim</div></div>
+    <div class="stat-item bike"><div class="stat-icon">🚴</div><div class="stat-val">${f(bd)}<small style="font-size:9px;color:var(--muted)">/${f(bike)}</small></div><div class="stat-label">Bike</div></div>
+    <div class="stat-item run"><div class="stat-icon">🏃</div><div class="stat-val">${f(rd)}<small style="font-size:9px;color:var(--muted)">/${f(run)}</small></div><div class="stat-label">Run</div></div>
+    <div class="stat-item"><div class="stat-icon">💪</div><div class="stat-val">${f(std)}<small style="font-size:9px;color:var(--muted)">/${f(str)}</small></div><div class="stat-label">Kraft</div></div>
+  `;
+}
+
+function renderDays() {
+  const c = document.getElementById('daysContainer');
+  c.innerHTML = '';
+  const week = PLAN[S.week];
+  const planStart = new Date('2026-06-15');
+  const weekStart = new Date(planStart);
+  weekStart.setDate(planStart.getDate() + S.week*7);
+
+  week.days.forEach((day, di) => {
+    const dayDate = new Date(weekStart);
+    dayDate.setDate(weekStart.getDate()+di);
+    const dateStr = dayDate.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+    const isToday = dayDate.toDateString()===new Date().toDateString();
+    const grp = document.createElement('div');
+    grp.className = 'day-group';
+
+    grp.innerHTML = `<div class="day-header">
+      <span class="day-name" style="${isToday?'color:var(--accent)':''}">${DAY_NAMES[di]}</span>
+      <span class="day-date" style="${isToday?'color:var(--accent);font-weight:700':''}">${dateStr}${isToday?' · Heute':''}</span>
+      ${day.length===0?'<span class="day-rest-label">Ruhetag 😴</span>':''}
+    </div>`;
+
+    day.forEach((w,wi)=>{
+      const info = WI[w.key];
+      if(!info) return;
+      const key=`${S.week}_${di}_${wi}`;
+      const isDone=!!S.completed[key];
+      const hasFb=!!S.feedback[key];
+      const card = document.createElement('div');
+
+      if(info.type==='run' && !w.special) {
+        // RUNNA BLOCK — simplified card, no detail modal
+        card.className='workout-card runna-block'+(isDone?' completed':'');
+        card.innerHTML=`<div class="card-inner" style="gap:10px;">
+          <div class="drag-handle" draggable="true">⋮⋮</div>
+          <div class="type-bar run"></div>
+          <div style="font-size:18px;flex-shrink:0;">🏃‍♂️</div>
+          <div class="card-main">
+            <div style="font-size:13px;font-weight:700;color:var(--run);">Laufen</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">→ Workout in Runna${hasFb?' · 💬':''}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <a href="https://runna.com" target="_blank" rel="noopener"
+               onclick="event.stopPropagation()"
+               style="padding:6px 12px;border-radius:8px;background:rgba(255,122,47,.15);color:#ff9a60;font-size:11px;font-weight:700;text-decoration:none;white-space:nowrap;border:1px solid rgba(255,122,47,.25);">
+              Runna →
+            </a>
+            <button class="btn-check" onclick="toggleWorkout(${S.week},${di},${wi});event.stopPropagation();" style="flex-shrink:0;">${isDone?'✓':''}</button>
+          </div>
+        </div>`;
+        const handle = card.querySelector('.drag-handle');
+        handle.addEventListener('dragstart', e=>startDrag(e,S.week,di,wi));
+        handle.addEventListener('touchstart', e=>onTouchStart(e,S.week,di,wi),{passive:true});
+        card.addEventListener('dragend', ()=>{ dragState=null; renderAll(); });
+        // click on card opens feedback modal (simple version)
+        card.onclick = ()=>openRunFeedbackModal(S.week,di,wi);
+      } else {
+        // NORMAL CARD (swim, bike, strength, rest)
+        const tagClass = info.type==='strength'?'strength':info.tag.toLowerCase().includes('intervall')?'interval':info.tag.toLowerCase().includes('tempo')?'tempo':info.tag.toLowerCase().includes('ausdauer')?'endurance':'easy';
+        card.className='workout-card'+(isDone?' completed':'');
+        card.innerHTML=`<div class="card-inner">
+          <div class="drag-handle" draggable="true">⋮⋮</div>
+          <div class="type-bar ${info.type}"></div>
+          <div class="card-icon">${w.special?'🏁':info.icon}</div>
+          <div class="card-main">
+            <div class="card-title">${w.name}</div>
+            <div class="card-meta">
+              <span>⏱ ${w.duration}</span>
+              ${w.dist?`<span>📏 ${w.dist}</span>`:''}
+              <span class="card-tag ${tagClass}">${info.tag}</span>
+              ${info.rouvy?'<span class="app-link-badge rouvy-badge">Rouvy</span>':''}
+              ${hasFb?'<span style="font-size:11px">💬</span>':''}
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="btn-info" onclick="openModal(${S.week},${di},${wi});event.stopPropagation()">ℹ</button>
+            <button class="btn-check" onclick="toggleWorkout(${S.week},${di},${wi});event.stopPropagation()">${isDone?'✓':''}</button>
+          </div>
+        </div>`;
+        const handle = card.querySelector('.drag-handle');
+        handle.addEventListener('dragstart', e=>startDrag(e,S.week,di,wi));
+        handle.addEventListener('touchstart', e=>onTouchStart(e,S.week,di,wi),{passive:true});
+        card.addEventListener('dragend', ()=>{ dragState=null; renderAll(); });
+        card.onclick = ()=>openModal(S.week,di,wi);
+      }
+      grp.appendChild(card);
+    });
+
+    // Drop zone
+    const dropZone = document.createElement('div');
+    dropZone.className='day-drop-zone';
+    dropZone.id=`drop-${di}`;
+    dropZone.dataset.day=di;
+    dropZone.textContent='Hierher ziehen';
+    dropZone.style.display='none';
+    dropZone.addEventListener('dragover', e=>onDragOver(e,di));
+    dropZone.addEventListener('drop', e=>onDrop(e,di));
+    grp.appendChild(dropZone);
+
+    c.appendChild(grp);
+  });
+
+  // Show drop zones while dragging (mouse)
+  c.addEventListener('dragover', ()=>renderDropZones(true));
+  c.addEventListener('dragleave', e=>{
+    if(!c.contains(e.relatedTarget)){ renderDropZones(false); }
+  });
+  document.addEventListener('dragend', ()=>{ renderDropZones(false); });
+}
+
+function toggleWorkout(week, day, idx) {
+  const key=`${week}_${day}_${idx}`;
+  if(S.completed[key]) delete S.completed[key];
+  else S.completed[key]=true;
+  saveState(); renderAll();
+}
+
+// ========== RUN FEEDBACK MODAL ==========
+function openRunFeedbackModal(week, day, idx) {
+  const w = PLAN[week].days[day][idx];
+  const key=`${week}_${day}_${idx}`;
+  const isDone=!!S.completed[key];
+  modalKey=key; modalWeek=week; modalDay=day; modalIdx=idx;
+  selectedFeeling = S.feedback[key]?.feeling ?? null;
+
+  document.getElementById('modalTypeBar').style.background='var(--run)';
+  document.getElementById('modalTitle').textContent='🏃‍♂️ Laufen · Runna';
+  document.getElementById('modalTags').innerHTML=`
+    <span class="modal-tag" style="background:rgba(255,122,47,.12);color:#ff9a60;font-size:12px;">🟠 Runna</span>
+  `;
+
+  const fb = S.feedback[key] || {};
+  const feelings=[{e:'😴',l:'Müde'},{e:'😐',l:'OK'},{e:'💪',l:'Gut'},{e:'🔥',l:'Super'},{e:'🤯',l:'Maximal'}];
+  document.getElementById('modalBody').innerHTML=`
+    <div class="modal-section">
+      <div class="modal-desc" style="margin-bottom:12px;">Dieses Training machst du in <strong style="color:#ff9a60;">Runna</strong>. Öffne die App, absolviere das Workout und komm zurück um es abzuhaken.</div>
+      <a class="app-link-box runna" href="https://runna.com" target="_blank" rel="noopener">
+        <div class="app-link-icon">🟠</div>
+        <div class="app-link-text">
+          <div class="title">In Runna öffnen</div>
+          <div class="sub">Dein Laufplan und Coaching direkt in Runna.</div>
+        </div>
+        <div class="app-link-arrow">→</div>
+      </a>
+    </div>
+    <div class="modal-section feedback-section">
+      <div class="feedback-label">💬 Feedback nach dem Lauf</div>
+      <div class="feeling-btns">${feelings.map((f,i)=>`
+        <button class="feeling-btn${selectedFeeling===i?' selected':''}" onclick="selectFeeling(${i})" id="feel-${i}">
+          ${f.e}<span class="feel-label">${f.l}</span>
+        </button>`).join('')}
+      </div>
+      <textarea class="feedback-note" id="feedbackNote" placeholder="Pace, Strecke, Gefühl — alles rein!">${fb.note||''}</textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button onclick="saveFeedback()" style="flex:1;padding:9px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;">💾 Speichern</button>
+        ${fb.note||fb.feeling!==undefined?`<button onclick="clearFeedback()" style="padding:9px 14px;border-radius:8px;border:1px solid var(--border);background:none;color:var(--muted);font-size:12px;cursor:pointer;">Löschen</button>`:''}
+      </div>
+      <div class="saved-feedback" id="savedFeedbackMsg">✓ Gespeichert!</div>
+    </div>
+  `;
+
+  const doneBtn=document.getElementById('modalDoneBtn');
+  if(isDone){doneBtn.textContent='↩ Als ausstehend markieren';doneBtn.className='btn-primary btn-done undo-btn';}
+  else{doneBtn.textContent='✓ Lauf erledigt';doneBtn.className='btn-primary btn-done';}
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+// ========== MODAL ==========
+function openModal(week, day, idx) {
+  const w = PLAN[week].days[day][idx];
+  const info = WI[w.key];
+  if(!info) return;
+  const key=`${week}_${day}_${idx}`;
+  const isDone=!!S.completed[key];
+  modalKey=key; modalWeek=week; modalDay=day; modalIdx=idx;
+  selectedFeeling = S.feedback[key]?.feeling || null;
+
+  const colors={swim:'var(--swim)',bike:'var(--bike)',run:'var(--run)',strength:'var(--strength)',rest:'var(--rest)'};
+  document.getElementById('modalTypeBar').style.background=colors[info.type];
+  document.getElementById('modalTitle').textContent=w.name;
+  document.getElementById('modalTags').innerHTML=`
+    <span class="modal-tag">⏱ ${w.duration}</span>
+    ${w.dist?`<span class="modal-tag">📏 ${w.dist}</span>`:''}
+    <span class="modal-tag">${info.tag}</span>
+  `;
+
+  const stepsHtml = info.steps?`<div class="modal-section">
+    <div class="modal-section-title">Aufbau</div>
+    <div class="modal-desc">${info.steps.map((s,i)=>`<div style="padding:4px 0;border-bottom:1px solid var(--border);font-size:13px;color:#c4c9e0">${i+1}. ${s}</div>`).join('')}</div>
+  </div>`:'';
+
+  const zonesHtml = info.zones?`<div class="modal-section">
+    <div class="modal-section-title">Intensität</div>
+    <div class="modal-desc">${info.zones.map(z=>`<div style="font-size:13px;padding:2px 0;color:#c4c9e0">• ${z}</div>`).join('')}</div>
+  </div>`:'';
+
+  const gadgetsHtml = info.gadgets?`<div class="modal-section">
+    <div class="modal-section-title">🎒 Gadgets & Hilfsmittel</div>
+    ${info.gadgets.map(g=>`<div style="background:rgba(0,200,240,.06);border:1px solid rgba(0,200,240,.15);border-radius:10px;padding:11px 13px;margin-bottom:7px;">
+      <div style="font-size:13px;font-weight:700;color:var(--swim);margin-bottom:3px;">${g.name}</div>
+      <div style="font-size:12px;color:#b0d8e8;line-height:1.5;">${g.use}</div>
+    </div>`).join('')}
+  </div>`:'';
+
+  const runnaHtml = info.runna?`<div class="modal-section">
+    <div class="modal-section-title">🏃 Lauf-App</div>
+    <a class="app-link-box runna" href="https://runna.com" target="_blank" rel="noopener" onclick="event.stopPropagation()">
+      <div class="app-link-icon">🟠</div>
+      <div class="app-link-text">
+        <div class="title">In Runna öffnen</div>
+        <div class="sub">Dieses Training in deiner Runna-App absolvieren — strukturierte Laufpläne direkt am Handgelenk.</div>
+      </div>
+      <div class="app-link-arrow">→</div>
+    </a>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px;padding:0 4px;">Tipp: Wenn du Runna nutzt, verwende die Lauf-Einheiten aus Runna — sie passen sich deinem Niveau an!</div>
+  </div>`:'';
+
+  const rqTerm = info.rouvy?.search||'';
+  const rouvyHtml = info.rouvy?`<div class="modal-section">
+    <div class="modal-section-title">🚴 Indoor Rad</div>
+    <a class="app-link-box rouvy" href="https://rouvy.com/virtual-routes?q=${encodeURIComponent(rqTerm)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">
+      <div class="app-link-icon">🟢</div>
+      <div class="app-link-text">
+        <div class="title">In Rouvy öffnen</div>
+        <div class="sub">Route oder Workout in Rouvy suchen: "${rqTerm}". Indoor-Training mit realen Videorouten.</div>
+      </div>
+      <div class="app-link-arrow">→</div>
+    </a>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px;padding:0 4px;">Tipp: Rouvy kann Workouts nach Zeit und Intensitätszone filtern — suche nach "Zone 2 triathlon" für Ausdauereinheiten.</div>
+  </div>`:'';
+
+  const fb = S.feedback[key] || {};
+  const feelings=[{e:'😴',l:'Müde'},{e:'😐',l:'OK'},{e:'💪',l:'Gut'},{e:'🔥',l:'Super'},{e:'🤯',l:'Maximal'}];
+  const feedbackHtml=`<div class="modal-section feedback-section">
+    <div class="feedback-label">💬 Feedback nach dem Training</div>
+    <div class="feeling-btns">${feelings.map((f,i)=>`
+      <button class="feeling-btn${selectedFeeling===i?' selected':''}" onclick="selectFeeling(${i})" id="feel-${i}">
+        ${f.e}<span class="feel-label">${f.l}</span>
+      </button>`).join('')}
+    </div>
+    <textarea class="feedback-note" id="feedbackNote" placeholder="Wie lief es? Notizen, Zeiten, Strecken...">${fb.note||''}</textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button onclick="saveFeedback()" style="flex:1;padding:9px;border-radius:8px;border:none;background:var(--surface2);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--border);">💾 Speichern</button>
+      ${fb.note||fb.feeling!==undefined?`<button onclick="clearFeedback()" style="padding:9px 14px;border-radius:8px;border:1px solid var(--border);background:none;color:var(--muted);font-size:12px;cursor:pointer;">Löschen</button>`:''}
+    </div>
+    <div class="saved-feedback" id="savedFeedbackMsg">✓ Gespeichert!</div>
+  </div>`;
+
+  document.getElementById('modalBody').innerHTML=`
+    <div class="modal-section">
+      <div class="modal-section-title">Was & Warum</div>
+      <div class="modal-desc">${info.desc}</div>
+      <div class="tip-box ${info.tipClass||''}">${info.tip}</div>
+    </div>
+    ${zonesHtml}${stepsHtml}${gadgetsHtml}${runnaHtml}${rouvyHtml}${feedbackHtml}
+  `;
+
+  const doneBtn=document.getElementById('modalDoneBtn');
+  if(isDone){doneBtn.textContent='↩ Als ausstehend markieren';doneBtn.className='btn-primary btn-done undo-btn';}
+  else{doneBtn.textContent='✓ Als erledigt markieren';doneBtn.className='btn-primary btn-done';}
+
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function selectFeeling(i) {
+  selectedFeeling = selectedFeeling===i ? null : i;
+  document.querySelectorAll('.feeling-btn').forEach((b,idx)=>b.classList.toggle('selected',idx===selectedFeeling));
+}
+
+function saveFeedback() {
+  const note = document.getElementById('feedbackNote').value.trim();
+  if(selectedFeeling===null && !note) { delete S.feedback[modalKey]; }
+  else { S.feedback[modalKey]={feeling:selectedFeeling,note}; }
+  localStorage.setItem('tri_feedback',JSON.stringify(S.feedback));
+  const msg=document.getElementById('savedFeedbackMsg');
+  msg.style.display='block';
+  setTimeout(()=>msg.style.display='none',2000);
+  renderAll();
+}
+
+function clearFeedback() {
+  delete S.feedback[modalKey];
+  selectedFeeling=null;
+  localStorage.setItem('tri_feedback',JSON.stringify(S.feedback));
+  openModal(modalWeek,modalDay,modalIdx);
+}
+
+function toggleFromModal() {
+  toggleWorkout(modalWeek,modalDay,modalIdx);
+  closeModal();
+}
+
+function closeModal(event) {
+  if(event&&event.target!==document.getElementById('modalOverlay')) return;
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+// ========== PAGE SWITCHING ==========
+let currentPage='home';
+function switchPage(page) {
+  currentPage=page;
+  document.getElementById('pageHome').style.display='none';
+  document.getElementById('mainContent').style.display='none';
+  document.getElementById('weekTabs').style.display='none';
+  document.getElementById('pageProgress').style.display='none';
+  document.getElementById('pageTipps').style.display='none';
+  ['home','plan','progress','tipps'].forEach(p=>document.getElementById('nav-'+p).classList.toggle('active',p===page));
+  if(page==='home'){
+    document.getElementById('pageHome').style.display='';
+    renderHomePage();
+  } else if(page==='plan'){
+    document.getElementById('mainContent').style.display='';
+    document.getElementById('weekTabs').style.display='flex';
+  } else if(page==='progress'){
+    document.getElementById('pageProgress').style.display='';
+    renderProgressPage();
+  } else {
+    document.getElementById('pageTipps').style.display='';
+    renderTippsPage();
+  }
+}
+
+// ========== HOME PAGE ==========
+function renderHomePage() {
+  const now = new Date();
+  const hour = now.getHours();
+  const greet = hour < 12 ? 'Guten Morgen ☀️' : hour < 18 ? 'Guten Tag 👋' : 'Guten Abend 🌙';
+  document.getElementById('homeGreetingSub').textContent = greet;
+
+  // Overall progress %
+  const total=PLAN.reduce((s,w)=>s+w.days.reduce((ss,d)=>ss+d.length,0),0);
+  const done=Object.keys(S.completed).length;
+  const pct=Math.round(done/total*100);
+  document.getElementById('homeGreetingTitle').textContent = pct===0 ? 'Bereit zum Start? 🚀' : pct===100 ? 'Du bist bereit! 🏁' : `${pct}% des Plans erledigt`;
+
+  // Countdown
+  const diff=Math.ceil((new Date('2026-08-30')-now)/(1000*60*60*24));
+  document.getElementById('homeDaysLeft').textContent=Math.max(0,diff);
+
+  // Week label
+  document.getElementById('homeWeekLabel').textContent=PLAN[S.week].label+' · '+PLAN[S.week].phase;
+
+  // Mini week calendar
+  const planStart=new Date('2026-06-15');
+  const weekStart=new Date(planStart);
+  weekStart.setDate(planStart.getDate()+S.week*7);
+  const DAY_SHORT=['Mo','Di','Mi','Do','Fr','Sa','So'];
+  const typeColor={swim:'var(--swim)',bike:'var(--bike)',run:'var(--run)',strength:'var(--strength)',rest:'var(--rest)'};
+
+  let miniHtml='';
+  let todayDayIdx=-1;
+  PLAN[S.week].days.forEach((day,di)=>{
+    const dayDate=new Date(weekStart);
+    dayDate.setDate(weekStart.getDate()+di);
+    const isToday=dayDate.toDateString()===now.toDateString();
+    if(isToday) todayDayIdx=di;
+    const dateNum=dayDate.getDate();
+    const dots=day.map(w=>{
+      const info=WI[w.key]||{};
+      const isDone=!!S.completed[`${S.week}_${di}_${day.indexOf(w)}`];
+      return `<div class="wm-dot" style="background:${isDone?'var(--bike)':typeColor[info.type]||'var(--muted)'};opacity:${isDone?0.5:1}"></div>`;
+    }).join('');
+    miniHtml+=`<div class="wm-day${isToday?' today':''}" onclick="S.week=${S.week};switchPage('plan')">
+      <div class="wm-day-name">${DAY_SHORT[di]}</div>
+      <div class="wm-day-date">${dateNum}</div>
+      <div class="wm-dots">${dots}</div>
+    </div>`;
+  });
+  document.getElementById('homeMiniWeek').innerHTML=miniHtml;
+
+  // Today's workouts
+  const todayWorkouts = todayDayIdx>=0 ? PLAN[S.week].days[todayDayIdx] : [];
+  let todayHtml='';
+  if(todayWorkouts.length===0){
+    todayHtml=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center;color:var(--muted);font-size:13px;">😴 Heute ist Ruhetag — erhol dich gut!</div>`;
+    document.getElementById('homeTodayTitle').textContent='Heute';
+  } else {
+    document.getElementById('homeTodayTitle').textContent=`Heute · ${todayWorkouts.length} Einheit${todayWorkouts.length>1?'en':''}`;
+    todayWorkouts.forEach((w,wi)=>{
+      const info=WI[w.key]||{};
+      const key=`${S.week}_${todayDayIdx}_${wi}`;
+      const isDone=!!S.completed[key];
+      todayHtml+=`<div class="today-card" onclick="openModal(${S.week},${todayDayIdx},${wi});switchPage('plan')">
+        <div class="today-type-bar" style="background:${typeColor[info.type]||'var(--muted)'}"></div>
+        <div class="today-icon">${info.icon||'💪'}</div>
+        <div class="today-main">
+          <div class="today-name">${w.name}</div>
+          <div class="today-meta">⏱ ${w.duration}${w.dist?' · 📏 '+w.dist:''}</div>
+        </div>
+        <button class="btn-start${isDone?' done':''}" onclick="toggleWorkout(${S.week},${todayDayIdx},${wi});event.stopPropagation();renderHomePage()">
+          ${isDone?'✓ Done':'▶ Start'}
+        </button>
+      </div>`;
+    });
+  }
+  document.getElementById('homeTodayWorkouts').innerHTML=todayHtml;
+
+  // Discipline progress cards
+  const AVG={swim:0.05,bike:0.5,run:0.167};
+  const DIST_RE=/([\d,.]+)\s*km/i;
+  let totals={swim:{minP:0,minD:0,kmP:0,kmD:0},bike:{minP:0,minD:0,kmP:0,kmD:0},run:{minP:0,minD:0,kmP:0,kmD:0},strength:{minP:0,minD:0,kmP:0,kmD:0}};
+  PLAN.forEach((week,wi)=>week.days.forEach((day,di)=>day.forEach((w,idx)=>{
+    const info=WI[w.key];if(!info||!totals[info.type])return;
+    const t=totals[info.type];
+    const m=parseInt(w.duration)||0;
+    let k=0;if(w.dist){const mm=w.dist.match(DIST_RE);if(mm)k=parseFloat(mm[1].replace(',','.'));}
+    else if(info.type!=='strength')k=parseFloat((m*(AVG[info.type]||0)).toFixed(1));
+    t.minP+=m;t.kmP+=k;
+    if(S.completed[`${wi}_${di}_${idx}`]){t.minD+=m;t.kmD+=k;}
+  })));
+  const fMin=m=>m>=60?`${Math.floor(m/60)}h${m%60?m%60+'m':''}`:m+'m';
+  const fKm=k=>k>=1?k.toFixed(1)+'km':Math.round(k*1000)+'m';
+  const discs=[
+    {key:'swim',icon:'🏊',label:'Schwimmen',color:'var(--swim)',showKm:true},
+    {key:'bike',icon:'🚴',label:'Radfahren',color:'var(--bike)',showKm:true},
+    {key:'run',icon:'🏃',label:'Laufen',color:'var(--run)',showKm:true},
+    {key:'strength',icon:'💪',label:'Kraft',color:'var(--strength)',showKm:false}
+  ];
+  document.getElementById('homeDiscRow').innerHTML=discs.map(d=>{
+    const t=totals[d.key];
+    const pct=t.minP>0?Math.round(t.minD/t.minP*100):0;
+    return `<div class="home-disc-card">
+      <div class="hdc-icon">${d.icon}</div>
+      <div class="hdc-done" style="color:${d.color}">${fMin(t.minD)}</div>
+      <div class="hdc-plan">von ${fMin(t.minP)}</div>
+      ${d.showKm?`<div class="hdc-plan" style="margin-top:1px">~${fKm(t.kmD)} / ~${fKm(t.kmP)}</div>`:''}
+      <div class="hdc-label">${d.label}</div>
+      <div class="hdc-bar"><div class="hdc-bar-fill" style="width:${pct}%;background:${d.color}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderProgressPage() {
+  const total=PLAN.reduce((s,w)=>s+w.days.reduce((ss,d)=>ss+d.length,0),0);
+  const done=Object.keys(S.completed).length;
+  const pct=Math.round(done/total*100);
+  const feelings=['😴','😐','💪','🔥','🤯'];
+
+  // ---- Compute totals (plan vs done) per discipline ----
+  // Approximate km from dist field, fallback from duration+type avg speed
+  const AVG_SPEED = { swim: 0.05, bike: 0.5, run: 0.167 }; // km/min approx
+  const DIST_RE = /([\d,.]+)\s*km/i;
+
+  let totals = {
+    swim:  {minPlan:0,minDone:0,kmPlan:0,kmDone:0},
+    bike:  {minPlan:0,minDone:0,kmPlan:0,kmDone:0},
+    run:   {minPlan:0,minDone:0,kmPlan:0,kmDone:0},
+    strength:{minPlan:0,minDone:0,kmPlan:0,kmDone:0},
+  };
+
+  PLAN.forEach((week,wi)=>{
+    week.days.forEach((day,di)=>{
+      day.forEach((w,idx)=>{
+        const info=WI[w.key]; if(!info||!totals[info.type]) return;
+        const t=totals[info.type];
+        const mins=parseInt(w.duration)||0;
+        let km=0;
+        if(w.dist){
+          const m=w.dist.match(DIST_RE);
+          if(m) km=parseFloat(m[1].replace(',','.'));
+        } else if(info.type!=='strength'){
+          km=parseFloat((mins*(AVG_SPEED[info.type]||0)).toFixed(1));
+        }
+        t.minPlan+=mins; t.kmPlan+=km;
+        if(S.completed[`${wi}_${di}_${idx}`]){ t.minDone+=mins; t.kmDone+=km; }
+      });
+    });
+  });
+
+  function fMin(m){ if(m>=60) return `${Math.floor(m/60)}h ${m%60?m%60+'min':''}`; return m+'min'; }
+  function fKm(k){ return k>=1?k.toFixed(1)+'km':Math.round(k*1000)+'m'; }
+
+  const disciplineCards = [
+    {key:'swim',icon:'🏊',label:'Schwimmen',color:'var(--swim)',showKm:true},
+    {key:'bike', icon:'🚴',label:'Radfahren',color:'var(--bike)',showKm:true},
+    {key:'run',  icon:'🏃',label:'Laufen',   color:'var(--run)', showKm:true},
+    {key:'strength',icon:'💪',label:'Kraft',color:'var(--strength)',showKm:false},
+  ].map(d=>{
+    const t=totals[d.key];
+    const minPct=t.minPlan>0?Math.round(t.minDone/t.minPlan*100):0;
+    const kmPct= t.kmPlan>0?Math.round(t.kmDone/t.kmPlan*100):0;
+    return `
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:15px 16px;margin-bottom:10px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        <span style="font-size:22px;">${d.icon}</span>
+        <span style="font-size:14px;font-weight:800;color:${d.color};">${d.label}</span>
+        <span style="margin-left:auto;font-size:12px;font-weight:700;color:${minPct===100?'var(--bike)':'var(--muted)'};">${minPct}%</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center;">
+          <div style="font-size:18px;font-weight:900;color:${d.color};">${fMin(t.minDone)}</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;">von ${fMin(t.minPlan)}</div>
+          <div style="font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:3px;">Zeit erledigt</div>
+        </div>
+        ${d.showKm?`
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center;">
+          <div style="font-size:18px;font-weight:900;color:${d.color};">${fKm(t.kmDone)}</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;">von ~${fKm(t.kmPlan)}</div>
+          <div style="font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:3px;">Distanz erledigt</div>
+        </div>`:`
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center;">
+          <div style="font-size:18px;font-weight:900;color:${d.color};">${t.minDone>0?Math.round(t.minDone/t.minPlan*100)+'%':'—'}</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;">${t.minDone>0?'Abgeschlossen':'Noch offen'}</div>
+          <div style="font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:3px;">Fortschritt</div>
+        </div>`}
+      </div>
+      <div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
+        <div style="height:100%;width:${minPct}%;background:${d.color};border-radius:3px;transition:width .5s;"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Grand total row
+  const allMinPlan = Object.values(totals).reduce((s,t)=>s+t.minPlan,0);
+  const allMinDone = Object.values(totals).reduce((s,t)=>s+t.minDone,0);
+  const allKmPlan  = totals.swim.kmPlan+totals.bike.kmPlan+totals.run.kmPlan;
+  const allKmDone  = totals.swim.kmDone+totals.bike.kmDone+totals.run.kmDone;
+
+  // ---- Feedback entries ----
+  let fbEntries='';
+  Object.entries(S.feedback).forEach(([key,fb])=>{
+    if(!fb.note && fb.feeling===undefined) return;
+    const [wi,di,idx]=key.split('_').map(Number);
+    if(!PLAN[wi]||!PLAN[wi].days[di]||!PLAN[wi].days[di][idx]) return;
+    const w=PLAN[wi].days[di][idx];
+    fbEntries+=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-bottom:7px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <span style="font-size:12px;font-weight:700;">${w.name}</span>
+        <span style="font-size:11px;color:var(--muted);">W${wi+1} ${['Mo','Di','Mi','Do','Fr','Sa','So'][di]}</span>
+      </div>
+      ${fb.feeling!==null&&fb.feeling!==undefined?`<span style="font-size:18px;">${feelings[fb.feeling]}</span>`:''}
+      ${fb.note?`<div style="font-size:12px;color:#c4c9e0;margin-top:4px;line-height:1.5;">${fb.note}</div>`:''}
+    </div>`;
+  });
+
+  // ---- Week rows ----
+  const weeksHtml=PLAN.map((week,wi)=>{
+    const wt=week.days.reduce((s,d)=>s+d.length,0);
+    const wd=week.days.reduce((s,d,di)=>s+d.filter((_,idx)=>!!S.completed[`${wi}_${di}_${idx}`]).length,0);
+    const wp=wt>0?Math.round(wd/wt*100):0;
+    const pc=week.phase.includes('PEAK')?'var(--run)':week.phase.includes('TAPER')?'var(--strength)':week.phase.includes('ERHOLUNG')?'var(--bike)':week.phase.includes('RENNEN')?'#ffc800':'var(--swim)';
+    // Week km/time
+    let wMin=0,wKm=0,wMinD=0,wKmD=0;
+    week.days.forEach((day,di)=>day.forEach((w,idx)=>{
+      const info=WI[w.key]; if(!info) return;
+      const m=parseInt(w.duration)||0; wMin+=m;
+      let k=0; if(w.dist){const mm=w.dist.match(DIST_RE);if(mm)k=parseFloat(mm[1].replace(',','.'))} else if(info.type!=='strength') k=parseFloat((m*(AVG_SPEED[info.type]||0)).toFixed(1));
+      wKm+=k;
+      if(S.completed[`${wi}_${di}_${idx}`]){wMinD+=m;wKmD+=k;}
+    }));
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 15px;margin-bottom:8px;cursor:pointer;" onclick="switchPage('plan');S.week=${wi};saveState();renderAll();">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:13px;font-weight:700;">${week.label}</span>
+          <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:${pc};background:${pc}22;padding:2px 8px;border-radius:10px;">${week.phase}</span>
+        </div>
+        <span style="font-size:12px;font-weight:700;color:${wp===100?'var(--bike)':'var(--muted)'};">${wd}/${wt} ✓</span>
+      </div>
+      <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-bottom:8px;">
+        <span>⏱ ${fMin(wMinD)} <span style="color:var(--border)">/ ${fMin(wMin)}</span></span>
+        <span>📏 ~${fKm(wKmD)} <span style="color:var(--border)">/ ~${fKm(wKm)}</span></span>
+      </div>
+      <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden;">
+        <div style="height:100%;width:${wp}%;background:${wp===100?'var(--bike)':pc};border-radius:2px;"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('progressPageContent').innerHTML=`
+    <!-- Overall ring -->
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:18px;text-align:center;">
+      <div style="font-size:52px;font-weight:900;color:var(--accent);line-height:1;">${pct}%</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px;">${done} von ${total} Einheiten erledigt</div>
+      <div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:12px;">
+        <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--swim),var(--run));border-radius:3px;"></div>
+      </div>
+      <div style="display:flex;justify-content:center;gap:24px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+        <div style="text-align:center;">
+          <div style="font-size:16px;font-weight:800;color:var(--text);">${fMin(allMinDone)}</div>
+          <div style="font-size:10px;color:var(--muted);">von ${fMin(allMinPlan)} Zeit</div>
+        </div>
+        <div style="width:1px;background:var(--border);"></div>
+        <div style="text-align:center;">
+          <div style="font-size:16px;font-weight:800;color:var(--text);">~${fKm(allKmDone)}</div>
+          <div style="font-size:10px;color:var(--muted);">von ~${fKm(allKmPlan)} Distanz</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Per discipline -->
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px;">Nach Disziplin</div>
+    ${disciplineCards}
+
+    <!-- Week breakdown -->
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:18px 0 10px;">Wochenübersicht</div>
+    ${weeksHtml}
+
+    <!-- Feedback -->
+    ${fbEntries?`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:18px 0 10px;">Meine Notizen & Feedback</div>${fbEntries}`:''}
+  `;
+}
+
+function renderTippsPage() {
+  const tips=[
+    {e:'🏊‍♂️',t:'Freiwasser-Schwimmen',c:'var(--swim)',items:[
+      'Trainiere mindestens 2–3x im Freiwasser vor dem Rennen — Pools und Seen fühlen sich komplett anders an.',
+      'Navigation ("Sighting"): alle 8–10 Züge Kopf kurz heben zur Boje schauen. Frühzeitig üben!',
+      'Neoprenanzug an- und ausziehen üben — besonders das Ausziehen in der Wechselzone unter Zeitdruck.',
+      'Massenstart: Starte nicht in der ersten Reihe. Weiter hinten oder seitlich ist für Einsteiger stressfreier.',
+      'Atemtechnik: bei Aufregung bewusst ausatmen unter Wasser — verhindert Panik.'
+    ]},
+    {e:'🎒',t:'Schwimm-Gadgets',c:'var(--swim)',items:[
+      '🟠 Pull Buoy: Zwischen die Beine, Beine schwimmen oben — Fokus auf Armzug.',
+      '🖐️ Paddles: Mehr Widerstand = stärkere Schultern. Max. 30%, Schultern schmerzfrei!',
+      '🦈 Kurze Trainingsflossen: Beinschlag & Körperlage verbessern. Keine Taucher-Flossen!',
+      '🤿 Frontschnorchel: Super für Technikfokus. Im Rennen verboten, im Training Gold.',
+      '🔔 FINIS Tempo Trainer: Schlagrhythmus per Piepton — gleichmäßiger Armzug.',
+      '⌚ Schwimmuhr: Garmin/Polar/Apple Watch zählt Bahnen automatisch.'
+    ]},
+    {e:'🚴‍♂️',t:'Rad & Rouvy',c:'var(--bike)',items:[
+      'Helm ist Pflicht — ohne Helm keine Starterlaubnis! Sitzt er gut, kannst du loslegen.',
+      'Trinken auf dem Rad üben: Flasche nehmen, trinken, zurückstecken ohne anzuhalten.',
+      'Ernährung: alle 20 Min. Wasser, nach 45 Min. erstes Gel/Riegel.',
+      'Kadenz ~85–95 rpm schont die Beine für den Lauf danach.',
+      'Rouvy-Tipp: Nutze "Zone 2 Triathlon" als Suche für passende Indoor-Workouts. Videorouten machen langen Rides weniger langweilig!'
+    ]},
+    {e:'🟠',t:'Runna für Lauftraining',c:'var(--run)',items:[
+      'Runna ist eine KI-Lauf-App, die sich deinem Niveau und Zeitplan anpasst.',
+      'Ideal: Nutze Runna für alle Lauf-Einheiten im Plan — die App gibt dir präzise Pacing-Vorgaben.',
+      'Runna enthält Audiocoaching während des Laufs — ähnlich wie ein Coach am Ohr.',
+      'Sync mit Garmin, Apple Watch und Strava möglich.',
+      'Download: runna.com oder App Store/Play Store → "Runna running training"'
+    ]},
+    {e:'⚡',t:'Wechselzonen T1 & T2',c:'#ffc800',items:[
+      'T1 (Swim→Bike): Neo aus, Helm auf, Sonnenbrille, Radschuhe, Rad raus.',
+      'T2 (Bike→Run): Rad ab, Helm ab (erst nach Abstellen!), Laufschuhe, Startnummerngürtel, los!',
+      'Übe beide Wechsel zuhause unter Zeitdruck — jede Sekunde zählt!',
+      'Elastic Laces (Gummischnürsenkel) sparen 15–20 Sek. im T2.',
+      'Lege alles in der Wechselzone in Reihenfolge des Anziehens aus.'
+    ]},
+    {e:'🍌',t:'Ernährung & Renntag',c:'var(--strength)',items:[
+      'Abend vorher: Pasta, Reis — Kohlenhydrate! Nichts Neues ausprobieren.',
+      'Morgen des Rennens: 2–3h vorher frühstücken (Oatmeal, Toast, Banane).',
+      'Im Rennen: Auf dem Rad essen und trinken. Beim Laufen nur Wasser + Gels.',
+      '15 Min. vor Start: ein Gel für letzten Energieschub.',
+      'Nach dem Rennen: Feiern! Dann Protein + KH innerhalb 30–60 Min.'
+    ]}
+  ];
+  document.getElementById('tippsContent').innerHTML=tips.map(s=>`
+    <div style="margin-bottom:18px;">
+      <div style="font-size:15px;font-weight:800;color:${s.c};margin-bottom:8px;">${s.e} ${s.t}</div>
+      ${s.items.map(item=>`<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-bottom:6px;font-size:13px;color:#c4c9e0;line-height:1.55;">${item}</div>`).join('')}
+    </div>
+  `).join('');
+}
+
+// ========== INSTALL BANNER ==========
+function showInstallBanner() {
+  if(S.installDismissed) return;
+  const banner=document.getElementById('installBanner');
+  const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)&&!window.MSStream;
+  const isStandalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
+  if(!isStandalone) banner.style.display='flex';
+}
+function dismissInstall() {
+  S.installDismissed=true;
+  localStorage.setItem('tri_install_dismissed','1');
+  document.getElementById('installBanner').style.display='none';
+}
+
+// ========== COUNTDOWN ==========
+function updateCountdown() {
+  const diff=Math.ceil((new Date('2026-08-30')-new Date())/(1000*60*60*24));
+  document.getElementById('daysLeft').textContent=Math.max(0,diff);
+}
+
+// ========== INIT ==========
+updateCountdown();
+renderAll();
+switchPage('home');
+</script>
+</body>
+</html>
